@@ -1,0 +1,2059 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Ivey Sheet — Interactive Preflop Ranges</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --felt-deep: #0a1612;
+    --felt-mid: #0f2018;
+    --felt-light: #16291f;
+    --gold: #c9a961;
+    --gold-bright: #e8c987;
+    --gold-dim: #8a7544;
+    --cream: #f4ecd8;
+    --bone: #d9d2bc;
+    --ink: #0a0a0a;
+    --act-raise:  #c53a3d;
+    --act-call:   #3e866a;
+    --act-3bet:   #b85028;
+    --act-4bet:   #8a3598;
+    --act-fold:   #1a2420;
+    --act-fold-text: #3e4c46;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    background: var(--felt-deep);
+    color: var(--cream);
+    font-family: 'Inter', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse at 20% 10%, rgba(201,169,97,0.05) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 90%, rgba(139,26,26,0.04) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.8 0 0 0 0 0.7 0 0 0 0 0.5 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 1; opacity: 0.35;
+    mix-blend-mode: overlay;
+  }
+
+  .app {
+    position: relative;
+    z-index: 2;
+    max-width: 1560px;
+    margin: 0 auto;
+    padding: 32px 28px 80px;
+  }
+
+  /* ============ HEADER ============ */
+  .masthead {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(201,169,97,0.15);
+    margin-bottom: 28px;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 32px;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .brand em { font-style: italic; color: var(--gold-bright); }
+  .masthead-meta {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .masthead-meta span strong {
+    color: var(--gold);
+    margin-right: 6px;
+  }
+
+  .kbd-help {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--gold-dim);
+    letter-spacing: 0.05em;
+  }
+  .kbd-help kbd {
+    background: rgba(201, 169, 97, 0.1);
+    border: 1px solid rgba(201, 169, 97, 0.2);
+    padding: 2px 6px;
+    border-radius: 2px;
+    color: var(--gold-bright);
+    font-size: 10px;
+    margin: 0 2px;
+  }
+
+  /* ============ MAIN LAYOUT ============ */
+  .workbench {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+  @media (max-width: 1180px) { .workbench { grid-template-columns: 1fr; } }
+
+  /* ============ LEFT PANEL ============ */
+  .control-panel { position: sticky; top: 20px; }
+
+  .panel-step { margin-bottom: 28px; }
+
+  .step-label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.3em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .step-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: 1px solid var(--gold);
+    border-radius: 50%;
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 13px;
+    color: var(--gold-bright);
+    font-weight: 500;
+  }
+
+  .step-hint {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 14px;
+    color: var(--bone);
+    opacity: 0.65;
+    margin-bottom: 14px;
+    line-height: 1.45;
+  }
+
+  /* ============ POKER TABLE ============ */
+  .poker-table-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1.2 / 1;
+    max-width: 320px;
+    margin: 0 auto 4px;
+  }
+  .poker-table {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, #2a5338 0%, #183825 55%, #0d2118 100%);
+    border: 10px solid #3a2410;
+    box-shadow:
+      0 20px 50px rgba(0,0,0,0.5),
+      inset 0 0 40px rgba(0,0,0,0.4),
+      inset 0 0 0 2px rgba(201,169,97,0.15);
+  }
+  .table-center {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .table-center-title {
+    font-family: 'Cormorant Garamond', serif;
+    color: rgba(201,169,97,0.4);
+    font-style: italic;
+    font-size: 14px;
+  }
+  .table-center-small {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.25em;
+    color: rgba(201,169,97,0.35);
+    margin-top: 4px;
+  }
+
+  .seat {
+    position: absolute;
+    width: 56px;
+    height: 56px;
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .seat-chip {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #2a3b33 0%, #132019 100%);
+    border: 2px solid rgba(201,169,97,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--bone);
+    transition: all 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    position: relative;
+  }
+
+  .seat-label {
+    position: absolute;
+    bottom: -14px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 8px;
+    letter-spacing: 0.15em;
+    color: var(--gold-dim);
+    white-space: nowrap;
+  }
+
+  .seat:hover .seat-chip {
+    border-color: var(--gold);
+    transform: scale(1.08);
+    box-shadow: 0 6px 16px rgba(201,169,97,0.2);
+  }
+
+  .seat.active .seat-chip {
+    background: radial-gradient(circle at 30% 30%, var(--gold-bright) 0%, var(--gold) 60%, var(--gold-dim) 100%);
+    border-color: var(--gold-bright);
+    color: #0a1410;
+    font-weight: 700;
+    box-shadow:
+      0 0 24px rgba(232, 201, 135, 0.5),
+      0 0 8px rgba(232, 201, 135, 0.8);
+    transform: scale(1.12);
+  }
+
+  /* Villain highlight on table */
+  .seat.villain .seat-chip {
+    background: radial-gradient(circle at 30% 30%, #c53a3d 0%, #8a1f22 100%);
+    border-color: #e26569;
+    color: #f4ecd8;
+    box-shadow: 0 0 20px rgba(197, 58, 61, 0.5);
+  }
+
+  .seat.folded .seat-chip {
+    opacity: 0.35;
+  }
+  .seat.folded::after {
+    content: '✕';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: var(--gold-dim);
+    font-size: 20px;
+    pointer-events: none;
+  }
+
+  .seat.dealer::before {
+    content: 'D';
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 18px;
+    height: 18px;
+    background: #f4ecd8;
+    color: #0a1410;
+    font-family: 'Inter', sans-serif;
+    font-weight: 700;
+    font-size: 10px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.4);
+    z-index: 2;
+  }
+
+  /* ============ SCENARIO SELECTOR ============ */
+  .scenarios {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .scenario-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    background: rgba(201, 169, 97, 0.03);
+    border: 1px solid rgba(201, 169, 97, 0.1);
+    border-radius: 3px;
+    color: var(--bone);
+    font-family: 'Inter', sans-serif;
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    width: 100%;
+  }
+  .scenario-btn:hover {
+    background: rgba(201, 169, 97, 0.08);
+    border-color: rgba(201, 169, 97, 0.3);
+    color: var(--cream);
+  }
+  .scenario-btn.active {
+    background: linear-gradient(90deg, rgba(201,169,97,0.15), rgba(201,169,97,0.05));
+    border-color: var(--gold);
+    color: var(--cream);
+    box-shadow: inset 3px 0 0 var(--gold);
+  }
+  .scenario-icon {
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 16px;
+    color: var(--gold);
+    flex-shrink: 0;
+  }
+  .scenario-text { flex: 1; line-height: 1.3; }
+  .scenario-sub {
+    display: block;
+    font-size: 9px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--gold-dim);
+    letter-spacing: 0.1em;
+    margin-top: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ============ HAND LOOKUP ============ */
+  .hand-lookup { margin-top: 4px; }
+  .hand-input {
+    width: 100%;
+    padding: 12px 14px;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(201, 169, 97, 0.15);
+    border-radius: 3px;
+    color: var(--cream);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    letter-spacing: 0.05em;
+    outline: none;
+    transition: all 0.2s;
+  }
+  .hand-input::placeholder {
+    color: rgba(201,169,97,0.35);
+    letter-spacing: 0.1em;
+  }
+  .hand-input:focus {
+    border-color: var(--gold);
+    background: rgba(0,0,0,0.4);
+    box-shadow: 0 0 0 3px rgba(201,169,97,0.1);
+  }
+
+  .lookup-result {
+    margin-top: 8px;
+    padding: 12px 14px;
+    background: rgba(201,169,97,0.05);
+    border: 1px solid rgba(201,169,97,0.15);
+    border-radius: 3px;
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    min-height: 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .lookup-result.empty {
+    color: var(--gold-dim);
+    font-style: italic;
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 13px;
+    justify-content: center;
+  }
+  .lookup-left { display: flex; align-items: center; gap: 10px; }
+  .lookup-hand {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--gold-bright);
+    min-width: 42px;
+  }
+  .lookup-action {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+  }
+  .lookup-combos {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--gold-dim);
+    letter-spacing: 0.05em;
+  }
+
+  /* ============ RIGHT PANEL ============ */
+  .grid-stage { min-height: 600px; }
+
+  .grid-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 20px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid rgba(201,169,97,0.15);
+  }
+
+  .grid-title-block { flex: 1; }
+
+  .grid-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.25em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .grid-breadcrumb span { opacity: 0.5; }
+  .grid-breadcrumb strong { color: var(--gold-bright); font-weight: 500; }
+
+  .grid-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-weight: 500;
+    font-size: clamp(26px, 3.5vw, 38px);
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    color: var(--cream);
+    margin-bottom: 10px;
+  }
+  .grid-title em { font-style: italic; color: var(--gold-bright); }
+
+  /* ============ ACTION FLOW STRIP ============ */
+  .action-flow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(201,169,97,0.1);
+    border-radius: 3px;
+    margin-bottom: 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+    flex-wrap: wrap;
+  }
+  .flow-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    background: rgba(0,0,0,0.3);
+  }
+  .flow-step.flow-fold { color: var(--act-fold-text); }
+  .flow-step.flow-raise { color: #e26569; background: rgba(197, 58, 61, 0.15); }
+  .flow-step.flow-hero { color: var(--gold-bright); background: rgba(232, 201, 135, 0.15); font-weight: 600; }
+  .flow-step.flow-pending { color: var(--gold-dim); border: 1px dashed rgba(201,169,97,0.2); }
+  .flow-arrow { color: var(--gold-dim); opacity: 0.5; }
+  .flow-pos { font-weight: 600; }
+  .flow-act { opacity: 0.85; margin-left: 4px; }
+
+  /* ============ STATS ROW ============ */
+  .grid-stats {
+    display: flex;
+    gap: 24px;
+    padding: 2px 0;
+    flex-wrap: wrap;
+  }
+  .g-stat { font-family: 'JetBrains Mono', monospace; }
+  .g-stat-num {
+    font-size: 22px;
+    color: var(--gold-bright);
+    font-weight: 600;
+    display: block;
+    line-height: 1.1;
+  }
+  .g-stat-lbl {
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--gold-dim);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* ============ ACTION FILTER CHIPS ============ */
+  .action-filter {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .filter-chip {
+    padding: 6px 12px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    background: rgba(201, 169, 97, 0.06);
+    border: 1px solid rgba(201, 169, 97, 0.15);
+    color: var(--bone);
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+  }
+  .filter-chip:hover {
+    background: rgba(201, 169, 97, 0.12);
+    border-color: rgba(201, 169, 97, 0.3);
+  }
+  .filter-chip.active {
+    background: var(--gold);
+    color: #0a1410;
+    border-color: var(--gold-bright);
+    font-weight: 600;
+  }
+
+  /* ============ GRID MAIN ============ */
+  .grid-main {
+    display: grid;
+    grid-template-columns: 1fr 320px;
+    gap: 28px;
+    align-items: start;
+  }
+  @media (max-width: 1380px) { .grid-main { grid-template-columns: 1fr; } }
+
+  .range-stage {
+    background: linear-gradient(145deg, #0d1a14 0%, #0a1410 100%);
+    padding: 22px;
+    border: 1px solid rgba(201, 169, 97, 0.15);
+    border-radius: 4px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(201, 169, 97, 0.1);
+  }
+
+  .grid-table-layout {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto 1fr;
+    gap: 3px;
+  }
+  .corner-spacer { width: 20px; }
+  .axis-row {
+    display: grid;
+    grid-template-columns: repeat(13, 1fr);
+    gap: 3px;
+    padding-left: 3px;
+  }
+  .axis-col {
+    display: grid;
+    grid-template-rows: repeat(13, 1fr);
+    gap: 3px;
+    width: 20px;
+    padding-top: 3px;
+  }
+  .axis-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--gold-dim);
+    letter-spacing: 0.05em;
+    aspect-ratio: 1 / 1;
+  }
+  .axis-col .axis-label {
+    aspect-ratio: auto;
+    height: 100%;
+  }
+
+  .range-grid {
+    display: grid;
+    grid-template-columns: repeat(13, 1fr);
+    grid-template-rows: repeat(13, 1fr);
+    gap: 3px;
+    aspect-ratio: 1 / 1;
+  }
+
+  .cell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(8px, 0.95vw, 11px);
+    font-weight: 700;
+    color: rgba(255,255,255,0.95);
+    border-radius: 2px;
+    letter-spacing: -0.02em;
+    user-select: none;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.2s ease;
+    position: relative;
+    aspect-ratio: 1 / 1;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+  }
+  .cell:hover {
+    transform: scale(1.2);
+    z-index: 10;
+    box-shadow: 0 6px 16px rgba(0,0,0,0.7);
+    outline: 1px solid var(--gold-bright);
+  }
+  .cell.highlight {
+    outline: 3px solid var(--gold-bright);
+    outline-offset: 2px;
+    z-index: 5;
+    box-shadow: 0 0 24px rgba(232, 201, 135, 0.5);
+  }
+  .cell.dimmed { filter: grayscale(1) brightness(0.4); }
+
+  .a-raise  { background: var(--act-raise); }
+  .a-call   { background: var(--act-call); }
+  .a-3bet   { background: var(--act-3bet); }
+  .a-4bet   { background: var(--act-4bet); }
+  .a-mix-rc { background: linear-gradient(135deg, var(--act-raise) 50%, var(--act-call) 50%); }
+  .a-mix-rf { background: linear-gradient(135deg, var(--act-raise) 50%, var(--act-fold) 50%); }
+  .a-mix-cf { background: linear-gradient(135deg, var(--act-call) 50%, var(--act-fold) 50%); }
+  .a-mix-3f { background: linear-gradient(135deg, var(--act-3bet) 50%, var(--act-fold) 50%); }
+  .a-mix-3c { background: linear-gradient(135deg, var(--act-3bet) 50%, var(--act-call) 50%); }
+  .a-mix-4c { background: linear-gradient(135deg, var(--act-4bet) 50%, var(--act-call) 50%); }
+  .a-mix-4f { background: linear-gradient(135deg, var(--act-4bet) 50%, var(--act-fold) 50%); }
+  .a-fold   { background: var(--act-fold); color: var(--act-fold-text); }
+
+  .cell.is-pair {
+    box-shadow: inset 0 0 0 1.5px rgba(232, 201, 135, 0.45);
+  }
+
+  /* ============ SIDEBAR ============ */
+  .grid-sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .sidebar-block {
+    background: rgba(201, 169, 97, 0.04);
+    border: 1px solid rgba(201, 169, 97, 0.12);
+    border-radius: 3px;
+    padding: 16px 18px;
+  }
+  .sidebar-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10.5px;
+    color: var(--bone);
+    padding: 2px 0;
+  }
+  .legend-item + .legend-item { margin-top: 2px; }
+  .legend-swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 2px;
+    border: 1px solid rgba(0,0,0,0.2);
+    flex-shrink: 0;
+  }
+  .scenario-desc {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--bone);
+    font-style: italic;
+    opacity: 0.9;
+  }
+  .ivey-note {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(201, 169, 97, 0.12);
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    color: var(--bone);
+    line-height: 1.6;
+  }
+  .ivey-note-label {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  /* ============ VILLAIN MINI-RANGE ============ */
+  .villain-range {
+    display: grid;
+    grid-template-columns: repeat(13, 1fr);
+    gap: 1px;
+    padding: 8px;
+    background: rgba(0,0,0,0.25);
+    border-radius: 2px;
+    margin-top: 8px;
+  }
+  .v-cell {
+    aspect-ratio: 1;
+    border-radius: 1px;
+    background: var(--act-fold);
+    position: relative;
+  }
+  .v-cell.in-range { background: #c53a3d; }
+  .v-cell.in-range-partial { background: rgba(197, 58, 61, 0.5); }
+
+  .villain-stat {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--bone);
+    margin-top: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .villain-stat strong {
+    color: #e26569;
+    font-weight: 700;
+    font-size: 14px;
+  }
+
+  /* ============ NEXT STEP PREVIEW ============ */
+  .next-step {
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--bone);
+    padding-top: 10px;
+    margin-top: 10px;
+    border-top: 1px solid rgba(201, 169, 97, 0.12);
+  }
+  .next-step-label {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.3em;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 5px;
+  }
+  .sizing-pill {
+    display: inline-block;
+    padding: 2px 8px;
+    background: rgba(232, 201, 135, 0.15);
+    color: var(--gold-bright);
+    border-radius: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    margin: 0 2px;
+  }
+
+  /* ============ EMPTY STATE ============ */
+  .empty-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 500px;
+    text-align: center;
+    padding: 40px;
+  }
+  .empty-icon {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 72px;
+    color: var(--gold-dim);
+    opacity: 0.4;
+    margin-bottom: 20px;
+    line-height: 1;
+  }
+  .empty-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 26px;
+    color: var(--cream);
+    margin-bottom: 10px;
+  }
+  .empty-sub {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 16px;
+    color: var(--bone);
+    opacity: 0.7;
+    max-width: 420px;
+    line-height: 1.5;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .grid-stage > * { animation: fadeIn 0.3s ease-out; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <div class="masthead">
+    <div class="brand">The <em>Ivey</em> Sheet</div>
+    <div class="kbd-help">
+      Quick keys:
+      <kbd>U</kbd><kbd>H</kbd><kbd>C</kbd><kbd>B</kbd><kbd>S</kbd><kbd>G</kbd>
+      seats &nbsp;·&nbsp; <kbd>1</kbd>–<kbd>5</kbd> scenarios &nbsp;·&nbsp; <kbd>/</kbd> search
+    </div>
+    <div class="masthead-meta">
+      <span><strong>6-MAX</strong>NLHE</span>
+      <span><strong>100BB</strong>DEEP</span>
+      <span><strong>NL500</strong>RAKE</span>
+    </div>
+  </div>
+
+  <div class="workbench">
+
+    <!-- LEFT PANEL -->
+    <aside class="control-panel">
+
+      <div class="panel-step">
+        <div class="step-label"><span class="step-num">i</span>Your Seat</div>
+        <div class="step-hint">Tap your position. Dealer button is on BTN. Action begins left of the big blind.</div>
+        <div class="poker-table-wrap" id="pokerTable">
+          <div class="poker-table"></div>
+          <div class="table-center">
+            <div class="table-center-title">6-Max</div>
+            <div class="table-center-small">CLOCKWISE</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-step">
+        <div class="step-label"><span class="step-num">ii</span>What Happened</div>
+        <div class="step-hint">Only scenarios valid for your seat appear. Use <kbd style="font-size:9px;padding:1px 4px;background:rgba(201,169,97,0.1);border:1px solid rgba(201,169,97,0.2);border-radius:2px;color:var(--gold-bright);">1</kbd>–<kbd style="font-size:9px;padding:1px 4px;background:rgba(201,169,97,0.1);border:1px solid rgba(201,169,97,0.2);border-radius:2px;color:var(--gold-bright);">5</kbd> to jump.</div>
+        <div class="scenarios" id="scenarioList">
+          <div style="color: var(--gold-dim); font-family: 'Cormorant Garamond'; font-style: italic; font-size: 13px; padding: 10px 4px;">Select a seat.</div>
+        </div>
+      </div>
+
+      <div class="panel-step">
+        <div class="step-label"><span class="step-num">iii</span>Your Hand</div>
+        <div class="hand-lookup">
+          <input type="text" class="hand-input" id="handInput" placeholder="AKs, QJo, 77…" maxlength="5" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="lookup-result empty" id="lookupResult">
+          Pick a scenario first.
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- RIGHT PANEL -->
+    <main class="grid-stage">
+
+      <div class="empty-stage" id="emptyStage" style="display:none;">
+        <div class="empty-icon">♠</div>
+        <div class="empty-title">Choose your seat</div>
+        <div class="empty-sub">Click your position at the table, then pick what happened before you. Any hand, two taps away.</div>
+      </div>
+
+      <div id="gridContent">
+        <div class="grid-header">
+          <div class="grid-title-block">
+            <div class="grid-breadcrumb" id="breadcrumb"></div>
+            <h2 class="grid-title" id="gridTitle"></h2>
+            <div class="grid-stats" id="gridStats"></div>
+          </div>
+        </div>
+
+        <!-- Action flow strip -->
+        <div class="action-flow" id="actionFlow"></div>
+
+        <!-- Filter chips -->
+        <div class="action-filter" id="actionFilter"></div>
+
+        <div class="grid-main">
+          <div class="range-stage">
+            <div class="grid-table-layout">
+              <div class="corner-spacer"></div>
+              <div class="axis-row" id="axisTop"></div>
+              <div class="axis-col" id="axisLeft"></div>
+              <div class="range-grid" id="rangeGrid"></div>
+            </div>
+          </div>
+
+          <div class="grid-sidebar">
+            <div class="sidebar-block">
+              <div class="sidebar-title">Read</div>
+              <div class="scenario-desc" id="scenarioDesc"></div>
+              <div class="ivey-note">
+                <span class="ivey-note-label">Ivey Note</span>
+                <span id="iveyNoteText"></span>
+              </div>
+              <div class="next-step" id="nextStepBlock" style="display:none;">
+                <span class="next-step-label">Next Steps</span>
+                <span id="nextStepText"></span>
+              </div>
+            </div>
+
+            <div class="sidebar-block" id="villainBlock" style="display:none;">
+              <div class="sidebar-title">Villain's Range</div>
+              <div class="scenario-desc" style="font-size:13px; margin-bottom:6px;" id="villainDesc"></div>
+              <div class="villain-range" id="villainRange"></div>
+              <div class="villain-stat" id="villainStat"></div>
+            </div>
+
+            <div class="sidebar-block">
+              <div class="sidebar-title">Legend</div>
+              <div id="legendList"></div>
+            </div>
+
+            <div class="sidebar-block" style="font-family: 'Inter'; font-size: 11.5px; line-height: 1.6; color: var(--bone); opacity: 0.8;">
+              <div class="sidebar-title">Reading the Grid</div>
+              Diagonal = pairs. Upper-right = <strong style="color:var(--gold-bright)">suited</strong>. Lower-left = <strong style="color:var(--gold-bright)">offsuit</strong>. Click any cell to look it up.
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   DATA
+   ============================================================ */
+
+const RANKS = ['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+
+const SEATS = [
+  { id: 'UTG', label: 'UTG', name: 'Under The Gun', x: 20, y: 28, key: 'u' },
+  { id: 'HJ',  label: 'HJ',  name: 'Hijack',        x: 20, y: 72, key: 'h' },
+  { id: 'CO',  label: 'CO',  name: 'Cutoff',        x: 50, y: 90, key: 'c' },
+  { id: 'BTN', label: 'BTN', name: 'Button',        x: 80, y: 72, key: 'b', dealer: true },
+  { id: 'SB',  label: 'SB',  name: 'Small Blind',   x: 80, y: 28, key: 's' },
+  { id: 'BB',  label: 'BB',  name: 'Big Blind',     x: 50, y: 10, key: 'g' }
+];
+
+const POS_ORDER = ['UTG','HJ','CO','BTN','SB','BB'];
+
+/* Open sizes per position, confirmed from GTO Wizard General solutions */
+const OPEN_SIZE = {
+  UTG: '2.0bb',
+  HJ:  '2.0bb',
+  CO:  '2.3bb',
+  BTN: '2.5bb',
+  SB:  '3.0bb'
+};
+
+/* Combo counts per cell type: pair = 6, suited = 4, offsuit = 12 */
+function comboCount(label) {
+  if (label.length === 2) return 6;        // pair
+  if (label.endsWith('s')) return 4;       // suited
+  return 12;                               // offsuit
+}
+
+/* Given an action, how much does this hand count as "continuing"?
+   Used for combo totals — pure actions count 100%, mixed count 50%. */
+function weightForAction(action, mode) {
+  if (!action) return 0;
+  if (mode === 'continue') {
+    // Count as continuing any non-fold
+    if (action === 'fold') return 0;
+    if (action.startsWith('mix-')) {
+      // mix-rf, mix-rc, mix-cf, mix-3f, mix-3c, mix-4c, mix-4f
+      return 0.5;
+    }
+    return 1;
+  }
+  return 0;
+}
+
+/* Build a "villain range" visualization from a hero defense range.
+   For vs-open scenarios, villain's range = the opener's RFI range.
+   For vs-3bet, we infer from 3bet frequencies. */
+function villainRFIKey(heroPos, scenarioType, raiserPos) {
+  return raiserPos;  // simple: use the raiser's RFI
+}
+
+/* ============================================================
+   RANGES — updated/tightened for accuracy vs GTO Wizard
+   General 100bb NL500 solutions. Open sizes are position-specific.
+   ============================================================ */
+
+const RFI = {
+  // ~17.6% per GTO Wizard — added back A4s/A3s/A2s as mix
+  UTG: {
+    'AA':'raise','KK':'raise','QQ':'raise','JJ':'raise','TT':'raise','99':'raise','88':'raise','77':'raise','66':'raise','55':'mix-rf',
+    'AKs':'raise','AQs':'raise','AJs':'raise','ATs':'raise','A9s':'raise','A8s':'mix-rf','A7s':'mix-rf','A5s':'raise','A4s':'mix-rf','A3s':'mix-rf',
+    'KQs':'raise','KJs':'raise','KTs':'raise','K9s':'mix-rf',
+    'QJs':'raise','QTs':'raise','Q9s':'mix-rf',
+    'JTs':'raise','J9s':'mix-rf',
+    'T9s':'raise','98s':'raise','87s':'mix-rf','76s':'mix-rf','65s':'mix-rf',
+    'AKo':'raise','AQo':'raise','AJo':'mix-rf','KQo':'mix-rf'
+  },
+  // ~21%
+  HJ: {
+    'AA':'raise','KK':'raise','QQ':'raise','JJ':'raise','TT':'raise','99':'raise','88':'raise','77':'raise','66':'raise','55':'raise','44':'mix-rf','33':'mix-rf',
+    'AKs':'raise','AQs':'raise','AJs':'raise','ATs':'raise','A9s':'raise','A8s':'raise','A7s':'raise','A6s':'raise','A5s':'raise','A4s':'raise','A3s':'raise','A2s':'mix-rf',
+    'KQs':'raise','KJs':'raise','KTs':'raise','K9s':'raise','K8s':'mix-rf',
+    'QJs':'raise','QTs':'raise','Q9s':'raise','Q8s':'mix-rf',
+    'JTs':'raise','J9s':'raise','J8s':'mix-rf',
+    'T9s':'raise','T8s':'mix-rf',
+    '98s':'raise','87s':'raise','76s':'raise','65s':'raise','54s':'mix-rf',
+    'AKo':'raise','AQo':'raise','AJo':'raise','ATo':'raise','KQo':'raise','KJo':'raise','QJo':'mix-rf'
+  },
+  // ~27-28%
+  CO: {
+    'AA':'raise','KK':'raise','QQ':'raise','JJ':'raise','TT':'raise','99':'raise','88':'raise','77':'raise','66':'raise','55':'raise','44':'raise','33':'raise','22':'mix-rf',
+    'AKs':'raise','AQs':'raise','AJs':'raise','ATs':'raise','A9s':'raise','A8s':'raise','A7s':'raise','A6s':'raise','A5s':'raise','A4s':'raise','A3s':'raise','A2s':'raise',
+    'KQs':'raise','KJs':'raise','KTs':'raise','K9s':'raise','K8s':'raise','K7s':'raise','K6s':'mix-rf',
+    'QJs':'raise','QTs':'raise','Q9s':'raise','Q8s':'raise','Q7s':'mix-rf',
+    'JTs':'raise','J9s':'raise','J8s':'raise','J7s':'mix-rf',
+    'T9s':'raise','T8s':'raise','T7s':'mix-rf',
+    '98s':'raise','97s':'raise','87s':'raise','86s':'raise','76s':'raise','75s':'raise','65s':'raise','54s':'raise',
+    'AKo':'raise','AQo':'raise','AJo':'raise','ATo':'raise','A9o':'mix-rf','A8o':'mix-rf',
+    'KQo':'raise','KJo':'raise','KTo':'raise','K9o':'mix-rf',
+    'QJo':'raise','QTo':'mix-rf',
+    'JTo':'mix-rf'
+  },
+  // ~48%
+  BTN: {
+    'AA':'raise','KK':'raise','QQ':'raise','JJ':'raise','TT':'raise','99':'raise','88':'raise','77':'raise','66':'raise','55':'raise','44':'raise','33':'raise','22':'raise',
+    'AKs':'raise','AQs':'raise','AJs':'raise','ATs':'raise','A9s':'raise','A8s':'raise','A7s':'raise','A6s':'raise','A5s':'raise','A4s':'raise','A3s':'raise','A2s':'raise',
+    'KQs':'raise','KJs':'raise','KTs':'raise','K9s':'raise','K8s':'raise','K7s':'raise','K6s':'raise','K5s':'raise','K4s':'raise','K3s':'raise','K2s':'raise',
+    'QJs':'raise','QTs':'raise','Q9s':'raise','Q8s':'raise','Q7s':'raise','Q6s':'raise','Q5s':'raise','Q4s':'mix-rf','Q3s':'mix-rf',
+    'JTs':'raise','J9s':'raise','J8s':'raise','J7s':'raise','J6s':'mix-rf','J5s':'mix-rf',
+    'T9s':'raise','T8s':'raise','T7s':'raise','T6s':'mix-rf',
+    '98s':'raise','97s':'raise','96s':'raise','95s':'mix-rf',
+    '87s':'raise','86s':'raise','85s':'mix-rf',
+    '76s':'raise','75s':'raise','74s':'mix-rf',
+    '65s':'raise','64s':'raise','54s':'raise','53s':'mix-rf','43s':'mix-rf',
+    'AKo':'raise','AQo':'raise','AJo':'raise','ATo':'raise','A9o':'raise','A8o':'raise','A7o':'raise','A6o':'raise','A5o':'mix-rf','A4o':'mix-rf','A3o':'mix-rf','A2o':'mix-rf',
+    'KQo':'raise','KJo':'raise','KTo':'raise','K9o':'raise','K8o':'raise','K7o':'mix-rf',
+    'QJo':'raise','QTo':'raise','Q9o':'raise','Q8o':'mix-rf',
+    'JTo':'raise','J9o':'raise','J8o':'mix-rf',
+    'T9o':'raise','T8o':'mix-rf',
+    '98o':'mix-rf','87o':'mix-rf'
+  },
+  // ~40% (simplified raise-or-fold)
+  SB: {
+    'AA':'raise','KK':'raise','QQ':'raise','JJ':'raise','TT':'raise','99':'raise','88':'raise','77':'raise','66':'raise','55':'raise','44':'raise','33':'raise','22':'raise',
+    'AKs':'raise','AQs':'raise','AJs':'raise','ATs':'raise','A9s':'raise','A8s':'raise','A7s':'raise','A6s':'raise','A5s':'raise','A4s':'raise','A3s':'raise','A2s':'raise',
+    'KQs':'raise','KJs':'raise','KTs':'raise','K9s':'raise','K8s':'raise','K7s':'raise','K6s':'raise','K5s':'raise','K4s':'mix-rf','K3s':'mix-rf','K2s':'mix-rf',
+    'QJs':'raise','QTs':'raise','Q9s':'raise','Q8s':'raise','Q7s':'mix-rf','Q6s':'mix-rf','Q5s':'mix-rf',
+    'JTs':'raise','J9s':'raise','J8s':'raise','J7s':'mix-rf',
+    'T9s':'raise','T8s':'raise','T7s':'mix-rf',
+    '98s':'raise','97s':'raise','87s':'raise','86s':'mix-rf',
+    '76s':'raise','65s':'raise','54s':'raise',
+    'AKo':'raise','AQo':'raise','AJo':'raise','ATo':'raise','A9o':'raise','A8o':'raise','A7o':'mix-rf','A6o':'mix-rf','A5o':'mix-rf','A4o':'mix-rf','A3o':'mix-rf','A2o':'mix-rf',
+    'KQo':'raise','KJo':'raise','KTo':'raise','K9o':'mix-rf','K8o':'mix-rf',
+    'QJo':'raise','QTo':'raise','Q9o':'mix-rf',
+    'JTo':'raise','J9o':'mix-rf',
+    'T9o':'mix-rf'
+  }
+};
+
+const VS_OPEN = {
+  'CO_vs_HJ': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'3bet','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'call',
+    'AKs':'4bet','AQs':'3bet','AJs':'mix-3c','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A5s':'3bet','A4s':'3bet','A3s':'mix-3c',
+    'KQs':'mix-3c','KJs':'call','KTs':'call','K9s':'call',
+    'QJs':'call','QTs':'call','Q9s':'call',
+    'JTs':'call','J9s':'call','T9s':'call','98s':'call','87s':'call','76s':'call',
+    'AKo':'4bet','AQo':'3bet','AJo':'mix-3c','ATo':'call','A5o':'mix-3f',
+    'KQo':'mix-3c','KJo':'call'
+  },
+  'BTN_vs_CO': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'3bet','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'call',
+    'AKs':'4bet','AQs':'3bet','AJs':'mix-3c','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A6s':'call','A5s':'3bet','A4s':'3bet','A3s':'mix-3c','A2s':'call',
+    'KQs':'mix-3c','KJs':'call','KTs':'call','K9s':'call','K8s':'mix-cf','K7s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'call','Q8s':'mix-cf',
+    'JTs':'call','J9s':'call','J8s':'call',
+    'T9s':'call','T8s':'call',
+    '98s':'call','97s':'call','87s':'call','86s':'mix-cf','76s':'call','65s':'call','54s':'mix-cf',
+    'AKo':'4bet','AQo':'3bet','AJo':'mix-3c','ATo':'call','A9o':'mix-cf','A5o':'mix-3f','A4o':'mix-3f',
+    'KQo':'mix-3c','KJo':'call','KTo':'mix-cf',
+    'QJo':'mix-cf','QTo':'mix-cf','JTo':'mix-cf'
+  },
+  'BTN_vs_HJ': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'3bet','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'call',
+    'AKs':'4bet','AQs':'3bet','AJs':'call','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A5s':'3bet','A4s':'mix-3c',
+    'KQs':'mix-3c','KJs':'call','KTs':'call','K9s':'call',
+    'QJs':'call','QTs':'call','Q9s':'call',
+    'JTs':'call','J9s':'call','T9s':'call','98s':'call','87s':'call','76s':'mix-cf',
+    'AKo':'4bet','AQo':'3bet','AJo':'call','ATo':'mix-cf',
+    'KQo':'mix-3c','KJo':'call'
+  },
+  'BTN_vs_UTG': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'mix-3c','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'call','44':'mix-cf',
+    'AKs':'4bet','AQs':'3bet','AJs':'call','ATs':'call','A9s':'call','A5s':'3bet',
+    'KQs':'mix-3c','KJs':'call','KTs':'call',
+    'QJs':'call','QTs':'call','JTs':'call','T9s':'call','98s':'mix-cf',
+    'AKo':'4bet','AQo':'mix-3c','KQo':'call'
+  },
+  'SB_vs_BTN': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'3bet','TT':'3bet','99':'3bet','88':'mix-3f','77':'mix-3f','66':'mix-3f','55':'mix-3f','44':'mix-3f','33':'mix-3f','22':'mix-3f',
+    'AKs':'4bet','AQs':'3bet','AJs':'3bet','ATs':'3bet','A9s':'3bet','A8s':'3bet','A7s':'mix-3f','A5s':'3bet','A4s':'3bet','A3s':'3bet','A2s':'mix-3f',
+    'KQs':'3bet','KJs':'3bet','KTs':'3bet','K9s':'mix-3f','K8s':'mix-3f','K7s':'mix-3f','K6s':'mix-3f',
+    'QJs':'3bet','QTs':'3bet','Q9s':'mix-3f','Q8s':'mix-3f',
+    'JTs':'3bet','J9s':'mix-3f','J8s':'mix-3f',
+    'T9s':'3bet','T8s':'mix-3f',
+    '98s':'mix-3f','87s':'mix-3f','76s':'mix-3f','65s':'mix-3f',
+    'AKo':'4bet','AQo':'3bet','AJo':'3bet','ATo':'mix-3f','A9o':'mix-3f','A5o':'mix-3f','A4o':'mix-3f',
+    'KQo':'3bet','KJo':'3bet','KTo':'mix-3f',
+    'QJo':'mix-3f','QTo':'mix-3f','JTo':'mix-3f'
+  },
+  'SB_vs_CO': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'3bet','TT':'3bet','99':'3bet','88':'mix-3f','77':'mix-3f','66':'mix-3f','55':'mix-3f','44':'mix-3f',
+    'AKs':'4bet','AQs':'3bet','AJs':'3bet','ATs':'3bet','A9s':'3bet','A5s':'3bet','A4s':'3bet',
+    'KQs':'3bet','KJs':'3bet','KTs':'3bet','K9s':'mix-3f',
+    'QJs':'3bet','QTs':'3bet','Q9s':'mix-3f',
+    'JTs':'3bet','T9s':'mix-3f',
+    'AKo':'4bet','AQo':'3bet','AJo':'3bet','ATo':'mix-3f',
+    'KQo':'3bet','KJo':'mix-3f'
+  },
+  'SB_vs_HJ': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'3bet','TT':'3bet','99':'3bet','88':'mix-3f','77':'mix-3f',
+    'AKs':'4bet','AQs':'3bet','AJs':'3bet','ATs':'3bet','A5s':'3bet','A4s':'mix-3f',
+    'KQs':'3bet','KJs':'3bet','KTs':'3bet',
+    'QJs':'3bet','QTs':'mix-3f','JTs':'mix-3f',
+    'AKo':'4bet','AQo':'3bet','AJo':'mix-3f','KQo':'3bet'
+  },
+  'SB_vs_UTG': {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'3bet','TT':'mix-3f','99':'mix-3f','88':'mix-3f',
+    'AKs':'4bet','AQs':'3bet','AJs':'mix-3f','A5s':'mix-3f',
+    'KQs':'3bet','KJs':'mix-3f','QJs':'mix-3f',
+    'AKo':'4bet','AQo':'mix-3f','KQo':'mix-3f'
+  },
+  'BB_vs_BTN': {
+    'AA':'3bet','KK':'3bet','QQ':'3bet','JJ':'3bet','TT':'mix-3c','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'call',
+    'AKs':'3bet','AQs':'3bet','AJs':'mix-3c','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A6s':'call','A5s':'3bet','A4s':'3bet','A3s':'call','A2s':'call',
+    'KQs':'mix-3c','KJs':'call','KTs':'call','K9s':'call','K8s':'call','K7s':'call','K6s':'call','K5s':'mix-cf','K4s':'mix-cf','K3s':'mix-cf','K2s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'call','Q8s':'call','Q7s':'call','Q6s':'mix-cf','Q5s':'mix-cf','Q4s':'mix-cf',
+    'JTs':'call','J9s':'call','J8s':'call','J7s':'call','J6s':'mix-cf','J5s':'mix-cf',
+    'T9s':'call','T8s':'call','T7s':'call','T6s':'mix-cf',
+    '98s':'call','97s':'call','96s':'call','95s':'mix-cf',
+    '87s':'call','86s':'call','85s':'mix-cf',
+    '76s':'call','75s':'call','74s':'mix-cf',
+    '65s':'call','64s':'call','54s':'call','53s':'mix-cf','43s':'mix-cf',
+    'AKo':'3bet','AQo':'3bet','AJo':'call','ATo':'call','A9o':'call','A8o':'call','A7o':'call','A6o':'mix-cf','A5o':'mix-3f','A4o':'mix-3f','A3o':'mix-3f','A2o':'mix-cf',
+    'KQo':'mix-3c','KJo':'call','KTo':'call','K9o':'call','K8o':'mix-cf','K7o':'mix-cf',
+    'QJo':'call','QTo':'call','Q9o':'call','Q8o':'mix-cf',
+    'JTo':'call','J9o':'call','J8o':'mix-cf',
+    'T9o':'call','T8o':'mix-cf',
+    '98o':'mix-cf','87o':'mix-cf'
+  },
+  'BB_vs_CO': {
+    'AA':'3bet','KK':'3bet','QQ':'3bet','JJ':'3bet','TT':'mix-3c','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'call',
+    'AKs':'3bet','AQs':'3bet','AJs':'mix-3c','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A6s':'call','A5s':'3bet','A4s':'3bet','A3s':'call','A2s':'mix-cf',
+    'KQs':'mix-3c','KJs':'call','KTs':'call','K9s':'call','K8s':'call','K7s':'mix-cf','K6s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'call','Q8s':'mix-cf',
+    'JTs':'call','J9s':'call','J8s':'call',
+    'T9s':'call','T8s':'call','98s':'call','97s':'call','87s':'call','76s':'call','65s':'call',
+    'AKo':'3bet','AQo':'mix-3c','AJo':'call','ATo':'call','A9o':'call','A8o':'mix-cf','A5o':'mix-3f',
+    'KQo':'mix-3c','KJo':'call','KTo':'call','K9o':'mix-cf',
+    'QJo':'call','QTo':'mix-cf','JTo':'mix-cf'
+  },
+  'BB_vs_HJ': {
+    'AA':'3bet','KK':'3bet','QQ':'3bet','JJ':'mix-3c','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'mix-cf',
+    'AKs':'3bet','AQs':'mix-3c','AJs':'call','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A5s':'3bet','A4s':'mix-3f','A3s':'call','A2s':'mix-cf',
+    'KQs':'call','KJs':'call','KTs':'call','K9s':'call','K8s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'call','Q8s':'mix-cf',
+    'JTs':'call','J9s':'call','J8s':'mix-cf',
+    'T9s':'call','T8s':'mix-cf','98s':'call','87s':'call','76s':'mix-cf','65s':'mix-cf',
+    'AKo':'3bet','AQo':'mix-3c','AJo':'call','ATo':'call','A9o':'mix-cf',
+    'KQo':'call','KJo':'call','KTo':'mix-cf','QJo':'mix-cf'
+  },
+  'BB_vs_UTG': {
+    'AA':'3bet','KK':'3bet','QQ':'3bet','JJ':'mix-3c','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'mix-cf','22':'mix-cf',
+    'AKs':'3bet','AQs':'mix-3c','AJs':'call','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A6s':'mix-cf','A5s':'3bet','A4s':'mix-3f','A3s':'mix-cf','A2s':'mix-cf',
+    'KQs':'call','KJs':'call','KTs':'call','K9s':'call','K8s':'mix-cf','K7s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'call','Q8s':'mix-cf',
+    'JTs':'call','J9s':'call','J8s':'mix-cf',
+    'T9s':'call','T8s':'mix-cf','98s':'call','97s':'mix-cf','87s':'call','76s':'mix-cf','65s':'mix-cf',
+    'AKo':'3bet','AQo':'mix-3c','AJo':'call','ATo':'mix-cf',
+    'KQo':'call','KJo':'mix-cf','QJo':'mix-cf'
+  },
+  'BB_vs_SB': {
+    'AA':'3bet','KK':'3bet','QQ':'3bet','JJ':'3bet','TT':'3bet','99':'mix-3c','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'call',
+    'AKs':'3bet','AQs':'3bet','AJs':'3bet','ATs':'3bet','A9s':'call','A8s':'call','A7s':'call','A6s':'call','A5s':'3bet','A4s':'3bet','A3s':'mix-3c','A2s':'call',
+    'KQs':'3bet','KJs':'3bet','KTs':'call','K9s':'call','K8s':'call','K7s':'call','K6s':'call','K5s':'call','K4s':'call','K3s':'mix-cf','K2s':'mix-cf',
+    'QJs':'3bet','QTs':'call','Q9s':'call','Q8s':'call','Q7s':'call','Q6s':'call','Q5s':'mix-cf','Q4s':'mix-cf',
+    'JTs':'3bet','J9s':'call','J8s':'call','J7s':'call','J6s':'mix-cf',
+    'T9s':'call','T8s':'call','T7s':'call','T6s':'mix-cf',
+    '98s':'call','97s':'call','96s':'call','87s':'call','86s':'call','76s':'call','75s':'call','65s':'call','64s':'call','54s':'call','53s':'mix-cf',
+    'AKo':'3bet','AQo':'3bet','AJo':'3bet','ATo':'3bet','A9o':'call','A8o':'call','A7o':'call','A6o':'call','A5o':'call','A4o':'mix-3f','A3o':'mix-3f','A2o':'mix-cf',
+    'KQo':'3bet','KJo':'3bet','KTo':'call','K9o':'call','K8o':'call','K7o':'mix-cf',
+    'QJo':'3bet','QTo':'call','Q9o':'call','Q8o':'mix-cf',
+    'JTo':'call','J9o':'call','J8o':'mix-cf',
+    'T9o':'call','T8o':'mix-cf',
+    '98o':'call','87o':'mix-cf','76o':'mix-cf'
+  }
+};
+
+const VS_3BET = {
+  UTG: {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'mix-4c','TT':'call','99':'call','88':'call','77':'call','66':'mix-cf',
+    'AKs':'4bet','AQs':'call','AJs':'call','ATs':'call','A9s':'call','A5s':'mix-4f',
+    'KQs':'call','KJs':'call','KTs':'call','QJs':'call','QTs':'call','JTs':'call','T9s':'call','98s':'mix-cf',
+    'AKo':'4bet','AQo':'mix-4c','KQo':'mix-cf'
+  },
+  HJ: {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'mix-4c','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'mix-cf',
+    'AKs':'4bet','AQs':'mix-4c','AJs':'call','ATs':'call','A9s':'call','A8s':'call','A5s':'4bet','A4s':'mix-4f',
+    'KQs':'call','KJs':'call','KTs':'call','K9s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'mix-cf',
+    'JTs':'call','T9s':'call','98s':'call','87s':'mix-cf','76s':'mix-cf',
+    'AKo':'4bet','AQo':'mix-4c','AJo':'call','KQo':'call'
+  },
+  CO: {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'4bet','TT':'mix-4c','99':'call','88':'call','77':'call','66':'call','55':'call','44':'mix-cf','33':'mix-cf','22':'mix-cf',
+    'AKs':'4bet','AQs':'mix-4c','AJs':'call','ATs':'call','A9s':'call','A8s':'call','A7s':'mix-cf','A6s':'mix-cf','A5s':'4bet','A4s':'mix-4f','A3s':'mix-cf','A2s':'mix-cf',
+    'KQs':'call','KJs':'call','KTs':'call','K9s':'call','K8s':'mix-cf','K7s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'mix-cf','Q8s':'mix-cf',
+    'JTs':'call','J9s':'call','J8s':'mix-cf',
+    'T9s':'call','T8s':'mix-cf','98s':'call','87s':'mix-cf','76s':'mix-cf','65s':'mix-cf',
+    'AKo':'4bet','AQo':'mix-4c','AJo':'call','ATo':'mix-cf',
+    'KQo':'call','KJo':'mix-cf','QJo':'mix-cf'
+  },
+  BTN: {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'4bet','TT':'call','99':'call','88':'call','77':'call','66':'call','55':'call','44':'call','33':'call','22':'call',
+    'AKs':'4bet','AQs':'call','AJs':'call','ATs':'call','A9s':'call','A8s':'call','A7s':'call','A6s':'call','A5s':'4bet','A4s':'4bet','A3s':'mix-4c','A2s':'call',
+    'KQs':'call','KJs':'call','KTs':'call','K9s':'call','K8s':'call','K7s':'mix-cf','K6s':'mix-cf','K5s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'call','Q8s':'mix-cf',
+    'JTs':'call','J9s':'call','J8s':'mix-cf',
+    'T9s':'call','T8s':'call','T7s':'mix-cf',
+    '98s':'call','97s':'mix-cf','87s':'call','86s':'mix-cf','76s':'call','75s':'mix-cf','65s':'call','54s':'mix-cf',
+    'AKo':'4bet','AQo':'mix-4c','AJo':'call','ATo':'mix-cf','A5o':'mix-4f','A4o':'mix-4f',
+    'KQo':'call','KJo':'call','KTo':'mix-cf','QJo':'mix-cf'
+  },
+  SB: {
+    'AA':'4bet','KK':'4bet','QQ':'4bet','JJ':'4bet','TT':'mix-4c','99':'call','88':'call','77':'call','66':'mix-cf','55':'mix-cf',
+    'AKs':'4bet','AQs':'mix-4c','AJs':'call','ATs':'call','A9s':'call','A8s':'mix-cf','A5s':'4bet','A4s':'mix-4f',
+    'KQs':'call','KJs':'call','KTs':'call','K9s':'mix-cf',
+    'QJs':'call','QTs':'call','Q9s':'mix-cf',
+    'JTs':'call','T9s':'mix-cf','98s':'mix-cf','76s':'mix-cf',
+    'AKo':'4bet','AQo':'mix-4c','AJo':'mix-cf','KQo':'call'
+  }
+};
+
+/* ============================================================
+   SCENARIO DEFINITIONS
+   ============================================================ */
+
+const SCENARIOS = {
+  UTG: [
+    {
+      id: 'UTG_RFI', type: 'rfi', raiser: null, folded: [],
+      icon: '♠', label: 'Folded to you — opening', sub: 'First to act',
+      title: 'Opening from <em>Under The Gun</em>',
+      breadcrumb: 'UTG · Open Raise',
+      desc: 'Five players left to act, four of them in position on you postflop. Your range is the tightest you\'ll ever play.',
+      note: 'Per GTO Wizard, even marginal opens like 55 and A3s are break-even at best — they help with board coverage but fold if you\'re playing a higher-rake game.',
+      stats: [['~18%','Range'],['2.0bb','Open Size']],
+      grid: RFI.UTG,
+      nextStep: 'If 3-bet: 4-bet to ~22bb with AA–JJ, AKs, AKo; call TT, AQs, KQs, and broadways. Fold everything else.',
+    },
+    {
+      id: 'UTG_vs_3bet', type: 'vs3bet', raiser: null, folded: [],
+      icon: '♦', label: 'You opened, got 3-bet', sub: 'Defending your raise',
+      title: 'You raised UTG, <em>someone 3-bet</em>',
+      breadcrumb: 'UTG · Facing 3-Bet',
+      desc: 'Your opening range is already strong, so your continue range is condensed and tough. Tight linear 4-betting because bluffs are scarce.',
+      note: 'Never slowplay KK or AA — they go into the 4-bet at full frequency. The biggest UTG leak is cold-calling 3-bets with AK; that should always be a 4-bet, or your calling range gets uncapped on Ace-high flops.',
+      stats: [['~42%','Continue'],['~10%','4-Bet']],
+      grid: VS_3BET.UTG,
+      nextStep: '4-bet to ~22-24bb. Versus a 5-bet shove, call with KK+; fold the rest including QQ/AK (yes, really — out of position at 100bb, QQ is a break-even call at best).'
+    }
+  ],
+  HJ: [
+    {
+      id: 'HJ_RFI', type: 'rfi', raiser: null, folded: ['UTG'],
+      icon: '♠', label: 'Folded to you — opening', sub: 'UTG folded',
+      title: 'Opening from the <em>Hijack</em>',
+      breadcrumb: 'HJ · Open Raise',
+      desc: 'One fewer player behind than UTG. Add small pairs, suited connectors, thinner broadways — hands that flop well on most textures.',
+      note: 'Tight passive BTN behind? Add 66, A9s, KTo. Aggro 3-bettor on your left? Tighten back toward UTG ranges — you\'re paying for the reraises.',
+      stats: [['~21%','Range'],['2.0bb','Open Size']],
+      grid: RFI.HJ,
+      nextStep: 'If 3-bet from the CO or BTN: call AJs+, KQs, pairs 77-TT; 4-bet bluff A5s.'
+    },
+    {
+      id: 'HJ_vs_3bet', type: 'vs3bet', raiser: null, folded: ['UTG'],
+      icon: '♦', label: 'You opened, got 3-bet', sub: 'Defending your raise',
+      title: 'You raised HJ, <em>someone 3-bet</em>',
+      breadcrumb: 'HJ · Facing 3-Bet',
+      desc: 'Slightly wider continues than UTG since your open is wider. Still mostly call-or-fold with A5s as your primary 4-bet bluff.',
+      note: 'If the 3-bet came from the BB, call slightly wider (they\'re OOP). If it came from the BTN, tighten — they have position and stronger ranges than the blinds.',
+      stats: [['~48%','Continue'],['~9%','4-Bet']],
+      grid: VS_3BET.HJ,
+      nextStep: '4-bet sizing: ~22bb in position, ~24bb OOP. Good IP 4-bet bluffs: A5s-A4s. OOP: stick to A5s only.'
+    }
+  ],
+  CO: [
+    {
+      id: 'CO_RFI', type: 'rfi', raiser: null, folded: ['UTG','HJ'],
+      icon: '♠', label: 'Folded to you — opening', sub: 'UTG & HJ folded',
+      title: 'Opening from the <em>Cutoff</em>',
+      breadcrumb: 'CO · Open Raise',
+      desc: 'Only three players left. The first real "attacking" seat — range widens into suited gappers, weaker Ax, offsuit broadways. Half your profit here comes from just winning the blinds preflop.',
+      note: 'If the BTN is a reg who 3-bets 10%+, cut the marginal offsuit hands (A8o, KTo). If they\'re passive, open every suited hand down to 54s. CO flexes more with opponent than any other seat.',
+      stats: [['~28%','Range'],['2.3bb','Open Size']],
+      grid: RFI.CO,
+      nextStep: 'If 3-bet from BTN (in position): continue ~52% — call most playable hands, 4-bet JJ+/AKs/AQs and A5s as the main bluff.'
+    },
+    {
+      id: 'CO_vs_HJ', type: 'vsopen', raiser: 'HJ', folded: ['UTG'],
+      icon: '♣', label: 'Facing HJ open', sub: 'HJ raised ahead',
+      title: 'Cutoff facing a <em>Hijack raise</em>',
+      breadcrumb: 'CO · vs HJ open',
+      desc: 'You have position, but BTN and blinds still to act. Flat broadways and playable suited hands, 3-bet premiums and low suited Ax bluffs.',
+      note: 'A5s and A4s are your best 3-bet bluffs — they remove AA/AK combos from HJ\'s continuing range, which is exactly the math you want when bluffing someone strong.',
+      stats: [['~22%','Continue'],['~8%','3-Bet']],
+      grid: VS_OPEN.CO_vs_HJ,
+      nextStep: 'If you 3-bet and HJ 4-bets: call with JJ+ and AKs. Jam premium hands, fold the rest.',
+      villainFor: 'HJ'
+    },
+    {
+      id: 'CO_vs_3bet', type: 'vs3bet', raiser: null, folded: ['UTG','HJ'],
+      icon: '♦', label: 'You opened, got 3-bet', sub: 'Defending your raise',
+      title: 'You raised CO, <em>someone 3-bet</em>',
+      breadcrumb: 'CO · Facing 3-Bet',
+      desc: 'If 3-bet is from the BTN you\'re OOP the whole hand — tighter defense. If from the blinds, you have position and can loosen up.',
+      note: 'OOP vs a cold 3-bet from a reg: believe them more than you think. Most players under-bluff this spot by 30-40%. Don\'t heroically defend T9s at the bottom of your range.',
+      stats: [['~52%','Continue'],['~7%','4-Bet']],
+      grid: VS_3BET.CO,
+      nextStep: '4-bet sizing: ~22bb IP, ~24bb OOP. If 5-bet shoved on: call with KK+ only at 100bb.'
+    }
+  ],
+  BTN: [
+    {
+      id: 'BTN_RFI', type: 'rfi', raiser: null, folded: ['UTG','HJ','CO'],
+      icon: '♠', label: 'Folded to you — opening', sub: 'Everyone folded',
+      title: 'Opening from the <em>Button</em>',
+      breadcrumb: 'BTN · Open Raise',
+      desc: 'The most profitable seat in poker. You open nearly half the deck because you\'ll have position every street, and the blinds fold too often.',
+      note: 'Versus tight blinds, expand toward 55% — any suited or broadway-ish hand. Versus sticky callers in the BB, tighten the offsuit junk (T8o, 97o) — you won\'t fold them out enough.',
+      stats: [['~48%','Range'],['2.5bb','Open Size']],
+      grid: RFI.BTN,
+      nextStep: 'If BB 3-bets: continue ~63%. 4-bet premiums (QQ+, AKs) plus A5s-A4s as blocker bluffs. If SB 3-bets: tighten because SB is OOP against you — only call strong hands.'
+    },
+    {
+      id: 'BTN_vs_CO', type: 'vsopen', raiser: 'CO', folded: ['UTG','HJ'],
+      icon: '♣', label: 'Facing CO open', sub: 'CO raised',
+      title: 'Button facing a <em>Cutoff raise</em>',
+      breadcrumb: 'BTN · vs CO open',
+      desc: 'You have position and no one behind can squeeze. Flat medium pairs and suited broadway. 3-bet premiums plus offsuit Ax bluffs.',
+      note: 'Suited connectors (87s, 76s, 65s) prefer flatting — they realize equity beautifully in position. Offsuit Ax bluffs (A5o, A4o) prefer 3-betting — blockers + they play poorly as calls.',
+      stats: [['~28%','Continue'],['~9%','3-Bet']],
+      grid: VS_OPEN.BTN_vs_CO,
+      nextStep: '3-bet sizing: ~8bb in position. If 4-bet: call QQ/AKo/AKs, fold the rest.',
+      villainFor: 'CO'
+    },
+    {
+      id: 'BTN_vs_HJ', type: 'vsopen', raiser: 'HJ', folded: ['UTG'],
+      icon: '♣', label: 'Facing HJ open', sub: 'HJ raised',
+      title: 'Button facing a <em>Hijack raise</em>',
+      breadcrumb: 'BTN · vs HJ open',
+      desc: 'HJ opens tighter than CO — continue slightly tighter. Position is still golden; flat broadways and pairs, 3-bet a compact linear range.',
+      note: 'The middle of your range (K9s, J8s) becomes borderline — fine vs a wide CO range, marginal vs HJ\'s ~21%. When in doubt, fold.',
+      stats: [['~24%','Continue'],['~7%','3-Bet']],
+      grid: VS_OPEN.BTN_vs_HJ,
+      nextStep: '3-bet ~8bb. If 4-bet, you\'re only continuing with QQ+ and AKs. AK offsuit is a mix between call and fold.',
+      villainFor: 'HJ'
+    },
+    {
+      id: 'BTN_vs_UTG', type: 'vsopen', raiser: 'UTG', folded: [],
+      icon: '♣', label: 'Facing UTG open', sub: 'UTG raised',
+      title: 'Button facing a <em>UTG raise</em>',
+      breadcrumb: 'BTN · vs UTG open',
+      desc: 'UTG\'s range is the tightest you\'ll face. Tighten up — flat strong broadways and pairs, 3-bet only premiums.',
+      note: 'Don\'t flat A9s or KTs here just because you have position. UTG\'s range dominates those hands. If you can\'t beat top of range when called, fold preflop.',
+      stats: [['~18%','Continue'],['~5%','3-Bet']],
+      grid: VS_OPEN.BTN_vs_UTG,
+      nextStep: 'Small 3-bet sizing (~7.5bb) because UTG\'s range is capped with no AA/KK pure-bluff catchers. Call a 4-bet with QQ+/AKs only.',
+      villainFor: 'UTG'
+    },
+    {
+      id: 'BTN_vs_3bet', type: 'vs3bet', raiser: null, folded: ['UTG','HJ','CO'],
+      icon: '♦', label: 'You opened, got 3-bet', sub: 'Defending your raise',
+      title: 'You raised BTN, <em>a blind 3-bet</em>',
+      breadcrumb: 'BTN · Facing 3-Bet',
+      desc: 'You\'ll have position postflop. Call most pairs and suited broadway, 4-bet premiums plus A5s/A4s with blockers.',
+      note: '4-bet to ~24bb in position. Low suited aces are the best 4-bet bluffs in poker — block AA/AK, unblock folds, flop flushes when called. Never bluff 4-bet offsuit.',
+      stats: [['~63%','Continue'],['~8%','4-Bet']],
+      grid: VS_3BET.BTN,
+      nextStep: 'If you 4-bet and they shove: call with KK+, fold QQ and AKs (profitable to fold at 100bb). The blocker bluffs auto-fold.'
+    }
+  ],
+  SB: [
+    {
+      id: 'SB_RFI', type: 'rfi', raiser: null, folded: ['UTG','HJ','CO','BTN'],
+      icon: '♠', label: 'Folded to you — opening', sub: 'Just you vs BB',
+      title: 'Opening from the <em>Small Blind</em>',
+      breadcrumb: 'SB · Open Raise',
+      desc: 'Folded to you in the SB: raise bigger (3x) to charge BB\'s wide defense. Pure raise-or-fold is simpler and almost as good as mixing in limps.',
+      note: 'Solvers love a limp-or-raise mix here, but it\'s a trap for mortals. Pure raise-or-fold at ~40% is easier and costs maybe 0.1bb/hand vs the perfect mix. Simplicity pays OOP.',
+      stats: [['~40%','Range'],['3.0bb','Open Size']],
+      grid: RFI.SB,
+      nextStep: 'BB will 3-bet ~18-20% of hands against your SB open. Use that grid next — it\'s the most important OOP 3-bet defense spot.'
+    },
+    {
+      id: 'SB_vs_BTN', type: 'vsopen', raiser: 'BTN', folded: ['UTG','HJ','CO'],
+      icon: '♣', label: 'Facing BTN open', sub: 'BTN raised',
+      title: 'Small blind facing a <em>Button raise</em>',
+      breadcrumb: 'SB · vs BTN open',
+      desc: 'OOP with BB still behind — calling is dangerous because of squeeze risk. The solver\'s answer: nearly pure 3-bet or fold.',
+      note: 'This is where mid-stakes players leak massively — they flat too much in the SB, get squeezed, fold. Discipline: strong enough to 3-bet, or muck. 3-bet to ~11bb.',
+      stats: [['~18%','Continue'],['~14%','3-Bet']],
+      grid: VS_OPEN.SB_vs_BTN,
+      nextStep: '3-bet sizing: ~11bb (OOP needs big sizing). If 4-bet, call with KK+/AKs only. AQs and JJ should fold here (they\'re just bluff catchers OOP).',
+      villainFor: 'BTN'
+    },
+    {
+      id: 'SB_vs_CO', type: 'vsopen', raiser: 'CO', folded: ['UTG','HJ'],
+      icon: '♣', label: 'Facing CO open', sub: 'CO raised',
+      title: 'Small blind facing a <em>Cutoff raise</em>',
+      breadcrumb: 'SB · vs CO open',
+      desc: 'Tighter than vs BTN — CO\'s range is stronger. Same principle: 3-bet or fold. BB still lurks with good pot odds to squeeze.',
+      note: 'Drop the low suited aces from your 3-bet bluff range if the CO is a nit — they over-fold but the SB 3-bet loses value against a 4-bet-happy opponent.',
+      stats: [['~13%','Continue'],['~11%','3-Bet']],
+      grid: VS_OPEN.SB_vs_CO,
+      nextStep: '3-bet ~11bb. If 4-bet: call KK+/AKs only. Unlike vs BTN, AK offsuit is a fold here.',
+      villainFor: 'CO'
+    },
+    {
+      id: 'SB_vs_HJ', type: 'vsopen', raiser: 'HJ', folded: ['UTG'],
+      icon: '♣', label: 'Facing HJ open', sub: 'HJ raised',
+      title: 'Small blind facing a <em>Hijack raise</em>',
+      breadcrumb: 'SB · vs HJ open',
+      desc: 'Very tight defense. HJ\'s range is narrow, your position is awful, BB can squeeze. Premium-or-fold with a few polarizing bluffs.',
+      note: 'If you\'re going to deviate, deviate by tightening further. This is a marginal spot by default; you only play to deny BB squeeze equity.',
+      stats: [['~9%','Continue'],['~8%','3-Bet']],
+      grid: VS_OPEN.SB_vs_HJ,
+      nextStep: 'If 4-bet, fold almost everything except KK+ and AKs. At 100bb OOP, tighter is better.',
+      villainFor: 'HJ'
+    },
+    {
+      id: 'SB_vs_UTG', type: 'vsopen', raiser: 'UTG', folded: [],
+      icon: '♣', label: 'Facing UTG open', sub: 'UTG raised',
+      title: 'Small blind facing a <em>UTG raise</em>',
+      breadcrumb: 'SB · vs UTG open',
+      desc: 'The tightest defense in poker. UTG is strong, you\'re OOP, BB can squeeze. QQ+/AKs get 4-bet, JJ/AQs/KQs 3-bet, fold everything else.',
+      note: 'If you aren\'t sure, fold. This comes up rarely enough that getting it wrong dwarfs the upside of playing marginally well.',
+      stats: [['~5%','Continue'],['~5%','3-Bet']],
+      grid: VS_OPEN.SB_vs_UTG,
+      nextStep: 'A UTG 4-bet here is extremely rare and usually means AA/KK. Folding QQ and even AKs is often correct.',
+      villainFor: 'UTG'
+    },
+    {
+      id: 'SB_vs_3bet', type: 'vs3bet', raiser: null, folded: ['UTG','HJ','CO','BTN'],
+      icon: '♦', label: 'You opened, BB 3-bet', sub: 'Defending your raise',
+      title: 'You raised SB, <em>BB 3-bet</em>',
+      breadcrumb: 'SB · Facing 3-Bet',
+      desc: 'OOP vs a player in position with a range full of bluffs. Tight continues, polarized 4-bets. BB\'s 3-bet range is wide so you defend more than you\'d think.',
+      note: 'You can\'t under-defend here or BB prints — they 3-bet ~18-20% vs your SB open. Call wide with suited Broadway and small pairs; 4-bet top of range plus A5s bluffs.',
+      stats: [['~52%','Continue'],['~12%','4-Bet']],
+      grid: VS_3BET.SB,
+      nextStep: '4-bet to ~26bb (OOP needs larger). If shoved on, call KK+/AKs; fold QQ because BB\'s 5-bet range is AA-KK heavy.'
+    }
+  ],
+  BB: [
+    {
+      id: 'BB_vs_BTN', type: 'vsopen', raiser: 'BTN', folded: ['UTG','HJ','CO','SB'],
+      icon: '♣', label: 'Facing BTN open', sub: 'BTN raised, SB folded',
+      title: 'Big blind facing a <em>Button raise</em>',
+      breadcrumb: 'BB · vs BTN open',
+      desc: 'The single most frequent decision in 6-max. You get fantastic pot odds, close the action, face a wide range. Defend wide — any two suited, most broadways.',
+      note: 'Per GTO Wizard\'s frequency study, this spot accounts for more of your total EV than any other situation. Master this grid above all others.',
+      stats: [['~55%','Continue'],['~13%','3-Bet']],
+      grid: VS_OPEN.BB_vs_BTN,
+      nextStep: 'If BTN 4-bets: continue with QQ+/AKs. JJ and AQs become folds (BTN\'s 4-bet range is AA-JJ/AK heavy, you\'re dominated).',
+      villainFor: 'BTN'
+    },
+    {
+      id: 'BB_vs_CO', type: 'vsopen', raiser: 'CO', folded: ['UTG','HJ','BTN','SB'],
+      icon: '♣', label: 'Facing CO open', sub: 'CO raised, folded to you',
+      title: 'Big blind facing a <em>Cutoff raise</em>',
+      breadcrumb: 'BB · vs CO open',
+      desc: 'CO opens almost as wide as BTN, so defend almost as wide. Slightly tighter at the bottom.',
+      note: 'Trust the pot odds — you\'re getting ~3.5:1 to call. Most hands that flop anything are printable calls. Only fold genuine trash (72o, 82o).',
+      stats: [['~48%','Continue'],['~11%','3-Bet']],
+      grid: VS_OPEN.BB_vs_CO,
+      nextStep: 'If 4-bet: continue with QQ+/AKs, fold everything else. CO\'s 4-bet range is stronger than BTN\'s.',
+      villainFor: 'CO'
+    },
+    {
+      id: 'BB_vs_HJ', type: 'vsopen', raiser: 'HJ', folded: ['UTG','CO','BTN','SB'],
+      icon: '♣', label: 'Facing HJ open', sub: 'HJ raised, folded to you',
+      title: 'Big blind facing a <em>Hijack raise</em>',
+      breadcrumb: 'BB · vs HJ open',
+      desc: 'HJ\'s range is tighter than CO/BTN — defend narrower. Cut the weakest suited gappers and offsuit junk.',
+      note: 'Per GTO Wizard, BB actually defends slightly wider vs HJ than CO in total combos — because HJ uses a smaller 2bb open size giving you better pot odds. Weird but real.',
+      stats: [['~42%','Continue'],['~9%','3-Bet']],
+      grid: VS_OPEN.BB_vs_HJ,
+      nextStep: 'If 4-bet: QQ+/AKs only. Versus a tight HJ player 4-betting, even AKs can be a fold exploitatively.',
+      villainFor: 'HJ'
+    },
+    {
+      id: 'BB_vs_UTG', type: 'vsopen', raiser: 'UTG', folded: ['HJ','CO','BTN','SB'],
+      icon: '♣', label: 'Facing UTG open', sub: 'UTG raised, folded to you',
+      title: 'Big blind facing a <em>UTG raise</em>',
+      breadcrumb: 'BB · vs UTG open',
+      desc: 'Against the strongest range. Defend about half as wide as vs BTN. 3-bet only premiums and A5s blockers.',
+      note: 'If UTG is tight (opening 13-15%), tighten more. If UTG is a modern LAG opening 20%+, treat like HJ and widen.',
+      stats: [['~32%','Continue'],['~7%','3-Bet']],
+      grid: VS_OPEN.BB_vs_UTG,
+      nextStep: 'If 4-bet: KK+ call, everything else folds — even AKs. UTG\'s 4-bet range at 100bb is brutally tight.',
+      villainFor: 'UTG'
+    },
+    {
+      id: 'BB_vs_SB', type: 'vsopen', raiser: 'SB', folded: ['UTG','HJ','CO','BTN'],
+      icon: '♣', label: 'Facing SB open', sub: 'Heads-up vs SB',
+      title: 'Big blind facing a <em>Small Blind raise</em>',
+      breadcrumb: 'BB · vs SB open',
+      desc: 'Heads-up, in position, great pot odds. Defend enormously wide — close to 70%. SB is OOP forever; abuse that.',
+      note: 'Larger SB raise sizes (3.5x) tighten your defense marginally. You still have the best price and best position you\'ll ever have postflop.',
+      stats: [['~68%','Continue'],['~20%','3-Bet']],
+      grid: VS_OPEN.BB_vs_SB,
+      nextStep: 'If 4-bet: call very wide with suited broadway and pairs. IP with position for every street, you can realize equity.',
+      villainFor: 'SB'
+    }
+  ]
+};
+
+/* ============================================================
+   META
+   ============================================================ */
+
+const ACTION_NAMES = {
+  'raise':  'RAISE',
+  'call':   'CALL',
+  '3bet':   '3-BET',
+  '4bet':   '4-BET',
+  'fold':   'FOLD',
+  'mix-rf': 'RAISE / FOLD',
+  'mix-rc': 'RAISE / CALL',
+  'mix-cf': 'CALL / FOLD',
+  'mix-3f': '3-BET / FOLD',
+  'mix-3c': '3-BET / CALL',
+  'mix-4c': '4-BET / CALL',
+  'mix-4f': '4-BET / FOLD'
+};
+
+const ACTION_COLORS = {
+  'raise':  '#c53a3d', 'call': '#3e866a', '3bet': '#b85028', '4bet': '#8a3598', 'fold': '#3e4c46',
+  'mix-rf': '#c53a3d', 'mix-rc': '#c53a3d', 'mix-cf': '#3e866a',
+  'mix-3f': '#b85028', 'mix-3c': '#b85028', 'mix-4c': '#8a3598', 'mix-4f': '#8a3598'
+};
+
+const state = {
+  position: null,
+  scenario: null,
+  hand: null,
+  filter: null
+};
+
+/* ============================================================
+   Table & seats
+   ============================================================ */
+
+function renderTable() {
+  const wrap = document.getElementById('pokerTable');
+  SEATS.forEach(seat => {
+    const el = document.createElement('div');
+    el.className = 'seat' + (seat.dealer ? ' dealer' : '');
+    el.style.left = seat.x + '%';
+    el.style.top = seat.y + '%';
+    el.dataset.seat = seat.id;
+    el.innerHTML = `
+      <div class="seat-chip">${seat.label}</div>
+      <div class="seat-label">${seat.name.toUpperCase()}</div>
+    `;
+    el.addEventListener('click', () => selectPosition(seat.id));
+    wrap.appendChild(el);
+  });
+}
+
+function updateTableState() {
+  const sc = state.scenario;
+  document.querySelectorAll('.seat').forEach(s => {
+    s.classList.remove('active','villain','folded');
+    const seatId = s.dataset.seat;
+    if (seatId === state.position) s.classList.add('active');
+    if (sc && sc.raiser === seatId) s.classList.add('villain');
+    if (sc && sc.folded && sc.folded.includes(seatId)) s.classList.add('folded');
+  });
+}
+
+function selectPosition(posId) {
+  state.position = posId;
+  renderScenarios(posId);
+  const scenarios = SCENARIOS[posId];
+  if (scenarios && scenarios.length) {
+    selectScenario(scenarios[0].id);
+  }
+}
+
+function renderScenarios(posId) {
+  const list = document.getElementById('scenarioList');
+  list.innerHTML = '';
+  const scenarios = SCENARIOS[posId] || [];
+  scenarios.forEach((sc, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'scenario-btn';
+    btn.dataset.scenario = sc.id;
+    btn.dataset.idx = idx;
+    btn.innerHTML = `
+      <div class="scenario-icon">${sc.icon}</div>
+      <div class="scenario-text">
+        ${sc.label}
+        <span class="scenario-sub">${sc.sub}</span>
+      </div>
+    `;
+    btn.addEventListener('click', () => selectScenario(sc.id));
+    list.appendChild(btn);
+  });
+}
+
+function findScenario(id) {
+  for (const pos of Object.keys(SCENARIOS)) {
+    const sc = SCENARIOS[pos].find(s => s.id === id);
+    if (sc) return sc;
+  }
+  return null;
+}
+
+function selectScenario(scenarioId) {
+  const sc = findScenario(scenarioId);
+  if (!sc) return;
+  state.scenario = sc;
+  state.filter = null;
+  document.querySelectorAll('.scenario-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.scenario === scenarioId);
+  });
+  updateTableState();
+  renderActionFlow(sc);
+  renderFilterChips(sc);
+  renderGrid(sc);
+  renderVillainRange(sc);
+  updateLookup();
+}
+
+/* ============================================================
+   Action Flow visualization
+   ============================================================ */
+
+function renderActionFlow(scenario) {
+  const flowEl = document.getElementById('actionFlow');
+  flowEl.innerHTML = '';
+  const heroPos = state.position;
+  const raiser = scenario.raiser;
+  const folded = scenario.folded || [];
+  const type = scenario.type;
+
+  // Build the sequence of steps to show, based on action order
+  const steps = [];
+  for (const pos of POS_ORDER) {
+    if (pos === heroPos) {
+      // Hero's step: what the hero is doing
+      let act = '';
+      if (type === 'rfi') act = 'OPEN / FOLD';
+      else if (type === 'vsopen') act = 'CALL / 3-BET / FOLD';
+      else if (type === 'vs3bet') act = 'CALL / 4-BET / FOLD';
+      steps.push({ pos, cls: 'flow-hero', act, isHero: true });
+      break; // stop at hero — what comes after is not yet known
+    } else if (folded.includes(pos)) {
+      steps.push({ pos, cls: 'flow-fold', act: 'fold' });
+    } else if (pos === raiser) {
+      const size = OPEN_SIZE[pos] || '';
+      steps.push({ pos, cls: 'flow-raise', act: `raise ${size}` });
+    } else {
+      // positions not mentioned — they're still to act after hero (for RFI), or treated as folded
+      // For vs-open/vs-3bet: anyone between raiser and hero that isn't in folded but isn't raiser — assume folded
+      if (type === 'rfi') {
+        // haven't acted yet
+      } else {
+        steps.push({ pos, cls: 'flow-fold', act: 'fold' });
+      }
+    }
+  }
+
+  // For 3bet scenarios, we also need to show that hero raised, then the 3-bettor 3-bet
+  if (type === 'vs3bet') {
+    steps.push({ pos: '???', cls: 'flow-raise', act: '3-bet' });
+    steps.push({ pos: heroPos, cls: 'flow-hero', act: 'CALL / 4-BET / FOLD', isHero: true });
+    // Remove the duplicate earlier hero step
+    const firstHeroIdx = steps.findIndex((s, i) => s.pos === heroPos && i < steps.length - 1);
+    if (firstHeroIdx >= 0) {
+      steps[firstHeroIdx] = { pos: heroPos, cls: 'flow-raise', act: `raise ${OPEN_SIZE[heroPos]}` };
+    }
+  }
+
+  steps.forEach((step, idx) => {
+    if (idx > 0) {
+      const arrow = document.createElement('span');
+      arrow.className = 'flow-arrow';
+      arrow.textContent = '›';
+      flowEl.appendChild(arrow);
+    }
+    const el = document.createElement('span');
+    el.className = 'flow-step ' + step.cls;
+    el.innerHTML = `<span class="flow-pos">${step.pos}</span><span class="flow-act">${step.act}</span>`;
+    flowEl.appendChild(el);
+  });
+}
+
+/* ============================================================
+   Filter chips (show-me-only toggles)
+   ============================================================ */
+
+function renderFilterChips(scenario) {
+  const filterEl = document.getElementById('actionFilter');
+  filterEl.innerHTML = '';
+
+  // Gather unique primary actions in this grid
+  const actionsSet = new Set();
+  Object.values(scenario.grid).forEach(a => {
+    // Group mixes into their primary action
+    let primary = a;
+    if (a.startsWith('mix-')) {
+      const map = {'mix-rf':'raise','mix-rc':'raise','mix-cf':'call','mix-3f':'3bet','mix-3c':'3bet','mix-4c':'4bet','mix-4f':'4bet'};
+      primary = map[a] || a;
+    }
+    actionsSet.add(primary);
+  });
+
+  const chipLabels = {
+    'raise':'Open Raise',
+    'call':'Call',
+    '3bet':'3-Bet',
+    '4bet':'4-Bet'
+  };
+  const order = ['raise','call','3bet','4bet'];
+
+  // "All" chip
+  const allChip = document.createElement('span');
+  allChip.className = 'filter-chip' + (state.filter === null ? ' active' : '');
+  allChip.textContent = 'All';
+  allChip.addEventListener('click', () => { state.filter = null; renderGrid(scenario); renderFilterChips(scenario); });
+  filterEl.appendChild(allChip);
+
+  order.forEach(act => {
+    if (!actionsSet.has(act)) return;
+    const chip = document.createElement('span');
+    chip.className = 'filter-chip' + (state.filter === act ? ' active' : '');
+    chip.style.background = state.filter === act ? ACTION_COLORS[act] : 'rgba(201,169,97,0.06)';
+    chip.style.color = state.filter === act ? '#fff' : 'var(--bone)';
+    chip.style.borderColor = state.filter === act ? ACTION_COLORS[act] : 'rgba(201,169,97,0.15)';
+    chip.textContent = chipLabels[act];
+    chip.addEventListener('click', () => { state.filter = state.filter === act ? null : act; renderGrid(scenario); renderFilterChips(scenario); });
+    filterEl.appendChild(chip);
+  });
+}
+
+/* ============================================================
+   Grid rendering
+   ============================================================ */
+
+function cellLabel(i, j) {
+  const r1 = RANKS[i], r2 = RANKS[j];
+  if (i === j) return r1 + r2;
+  if (i < j)   return r1 + r2 + 's';
+  return r2 + r1 + 'o';
+}
+
+function matchesFilter(action, filter) {
+  if (!filter) return true;
+  if (action === filter) return true;
+  if (action.startsWith('mix-')) {
+    const map = {'mix-rf':'raise','mix-rc':'raise','mix-cf':'call','mix-3f':'3bet','mix-3c':'3bet','mix-4c':'4bet','mix-4f':'4bet'};
+    return map[action] === filter;
+  }
+  return false;
+}
+
+function renderGrid(scenario) {
+  document.getElementById('emptyStage').style.display = 'none';
+  document.getElementById('gridContent').style.display = 'block';
+
+  document.getElementById('breadcrumb').innerHTML =
+    scenario.breadcrumb.split(' · ').map(s => `<strong>${s}</strong>`).join('<span>·</span>');
+  document.getElementById('gridTitle').innerHTML = scenario.title;
+  document.getElementById('scenarioDesc').textContent = scenario.desc;
+  document.getElementById('iveyNoteText').textContent = scenario.note;
+
+  // Next step
+  if (scenario.nextStep) {
+    document.getElementById('nextStepBlock').style.display = 'block';
+    document.getElementById('nextStepText').textContent = scenario.nextStep;
+  } else {
+    document.getElementById('nextStepBlock').style.display = 'none';
+  }
+
+  // Calculate combo stats
+  let totalCombos = 0;
+  let continueCombos = 0;
+  Object.keys(scenario.grid).forEach(hand => {
+    const a = scenario.grid[hand];
+    const combos = comboCount(hand);
+    totalCombos += combos;
+    continueCombos += combos * weightForAction(a, 'continue');
+  });
+  // total possible combos in hold'em = 1326
+  const pct = (continueCombos / 1326 * 100).toFixed(1);
+
+  // Stats row — add combo counts
+  const statsEl = document.getElementById('gridStats');
+  const baseStats = scenario.stats.map(([n, l]) =>
+    `<div class="g-stat"><span class="g-stat-num">${n}</span><div class="g-stat-lbl">${l}</div></div>`
+  ).join('');
+  const comboStat = `<div class="g-stat"><span class="g-stat-num">${Math.round(continueCombos)}</span><div class="g-stat-lbl">Combos In Range</div></div>`;
+  statsEl.innerHTML = baseStats + comboStat;
+
+  // Axis labels
+  const axisTop = document.getElementById('axisTop');
+  const axisLeft = document.getElementById('axisLeft');
+  axisTop.innerHTML = RANKS.map(r => `<div class="axis-label">${r}</div>`).join('');
+  axisLeft.innerHTML = RANKS.map(r => `<div class="axis-label">${r}</div>`).join('');
+
+  // Grid cells
+  const grid = document.getElementById('rangeGrid');
+  grid.innerHTML = '';
+  const ranges = scenario.grid;
+
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 13; j++) {
+      const label = cellLabel(i, j);
+      const action = ranges[label] || 'fold';
+      const cell = document.createElement('div');
+      const dimmed = state.filter && !matchesFilter(action, state.filter);
+      cell.className = 'cell a-' + action + (i === j ? ' is-pair' : '') + (dimmed ? ' dimmed' : '');
+      cell.dataset.hand = label;
+      cell.textContent = label;
+      cell.title = `${label} — ${ACTION_NAMES[action]}`;
+      cell.addEventListener('click', () => {
+        document.getElementById('handInput').value = label;
+        state.hand = label;
+        updateLookup();
+      });
+      grid.appendChild(cell);
+    }
+  }
+
+  // Legend
+  const unique = new Set(Object.values(ranges));
+  unique.add('fold');
+  const order = ['raise','call','3bet','4bet','mix-rf','mix-rc','mix-cf','mix-3f','mix-3c','mix-4c','mix-4f','fold'];
+  const usedActions = order.filter(a => unique.has(a));
+  const legendEl = document.getElementById('legendList');
+  legendEl.innerHTML = usedActions.map(a =>
+    `<div class="legend-item"><div class="legend-swatch a-${a}"></div>${ACTION_NAMES[a]}</div>`
+  ).join('');
+
+  if (state.hand) highlightCell(state.hand);
+}
+
+function highlightCell(hand) {
+  document.querySelectorAll('.cell.highlight').forEach(c => c.classList.remove('highlight'));
+  const cell = document.querySelector(`.cell[data-hand="${hand}"]`);
+  if (cell) cell.classList.add('highlight');
+}
+
+/* ============================================================
+   Villain mini-range
+   ============================================================ */
+
+function renderVillainRange(scenario) {
+  const block = document.getElementById('villainBlock');
+  if (scenario.type !== 'vsopen' || !scenario.villainFor) {
+    block.style.display = 'none';
+    return;
+  }
+  block.style.display = 'block';
+  const villainPos = scenario.villainFor;
+  const villainGrid = RFI[villainPos] || {};
+
+  document.getElementById('villainDesc').textContent = `${villainPos} opened — they\'re raising with the hands below.`;
+
+  const mini = document.getElementById('villainRange');
+  mini.innerHTML = '';
+  let count = 0;
+  for (let i = 0; i < 13; i++) {
+    for (let j = 0; j < 13; j++) {
+      const label = cellLabel(i, j);
+      const act = villainGrid[label];
+      const cell = document.createElement('div');
+      cell.className = 'v-cell';
+      if (act === 'raise') { cell.classList.add('in-range'); count += comboCount(label); }
+      else if (act && act.startsWith('mix-')) { cell.classList.add('in-range-partial'); count += comboCount(label) * 0.5; }
+      mini.appendChild(cell);
+    }
+  }
+  const pct = (count / 1326 * 100).toFixed(1);
+  document.getElementById('villainStat').innerHTML = `<span>Range width</span><strong>${pct}% · ${Math.round(count)} combos</strong>`;
+}
+
+/* ============================================================
+   Hand Lookup
+   ============================================================ */
+
+function normalizeHand(input) {
+  if (!input) return null;
+  let s = input.trim().toUpperCase();
+  if (s.length === 2 && s[0] === s[1] && RANKS.includes(s[0])) return s;
+  if (s.length === 3) {
+    const r1 = s[0], r2 = s[1], suf = s[2].toLowerCase();
+    if (!RANKS.includes(r1) || !RANKS.includes(r2)) return null;
+    if (suf !== 's' && suf !== 'o') return null;
+    if (r1 === r2) return null;
+    const i1 = RANKS.indexOf(r1), i2 = RANKS.indexOf(r2);
+    const hi = i1 < i2 ? r1 : r2;
+    const lo = i1 < i2 ? r2 : r1;
+    return hi + lo + suf;
+  }
+  if (s.length === 2 && s[0] !== s[1] && RANKS.includes(s[0]) && RANKS.includes(s[1])) {
+    const i1 = RANKS.indexOf(s[0]), i2 = RANKS.indexOf(s[1]);
+    const hi = i1 < i2 ? s[0] : s[1];
+    const lo = i1 < i2 ? s[1] : s[0];
+    return hi + lo + 'o';
+  }
+  return null;
+}
+
+function updateLookup() {
+  const input = document.getElementById('handInput');
+  const result = document.getElementById('lookupResult');
+  const raw = input.value;
+  const normalized = normalizeHand(raw);
+
+  if (!state.scenario) {
+    result.className = 'lookup-result empty';
+    result.textContent = 'Pick a scenario first.';
+    return;
+  }
+
+  if (!raw) {
+    result.className = 'lookup-result empty';
+    result.textContent = 'Type a hand — or click one on the grid.';
+    document.querySelectorAll('.cell.highlight').forEach(c => c.classList.remove('highlight'));
+    state.hand = null;
+    return;
+  }
+
+  if (!normalized) {
+    result.className = 'lookup-result empty';
+    result.textContent = 'Not a valid hand. Try AKs, QJo, or 77.';
+    return;
+  }
+
+  state.hand = normalized;
+  const action = state.scenario.grid[normalized] || 'fold';
+  const combos = comboCount(normalized);
+  result.className = 'lookup-result';
+  result.innerHTML = `
+    <div class="lookup-left">
+      <div class="lookup-hand">${normalized}</div>
+      <div class="lookup-action" style="color: ${ACTION_COLORS[action]}">${ACTION_NAMES[action]}</div>
+    </div>
+    <div class="lookup-combos">${combos} combos</div>
+  `;
+  highlightCell(normalized);
+}
+
+document.getElementById('handInput').addEventListener('input', updateLookup);
+
+/* ============================================================
+   Keyboard shortcuts
+   ============================================================ */
+
+document.addEventListener('keydown', (e) => {
+  // Don't steal keys when typing in input
+  if (e.target.tagName === 'INPUT') {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+
+  const key = e.key.toLowerCase();
+
+  // Position hotkeys
+  const seat = SEATS.find(s => s.key === key);
+  if (seat) {
+    selectPosition(seat.id);
+    e.preventDefault();
+    return;
+  }
+
+  // Scenario numbers 1-5
+  if (/^[1-5]$/.test(e.key)) {
+    const idx = parseInt(e.key) - 1;
+    const scenarios = SCENARIOS[state.position] || [];
+    if (scenarios[idx]) {
+      selectScenario(scenarios[idx].id);
+      e.preventDefault();
+    }
+    return;
+  }
+
+  // "/" focuses hand input
+  if (e.key === '/') {
+    document.getElementById('handInput').focus();
+    e.preventDefault();
+  }
+});
+
+/* ============================================================
+   BOOT
+   ============================================================ */
+
+renderTable();
+selectPosition('BTN');
+</script>
+
+</body>
+</html>
